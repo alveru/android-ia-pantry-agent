@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "744782767431",
+    "project_id": "gemini-testing-b4df4",
+    "storage_bucket": "gemini-testing-b4df4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:744782767431:android:e56f62019cadce7fcd9862",
+        "android_client_info": {
+          "package_name": "com.lexuga.geminitutorial"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBrHiD2kwGQ5CN48lAiFlNusQa2FqTfbe8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
