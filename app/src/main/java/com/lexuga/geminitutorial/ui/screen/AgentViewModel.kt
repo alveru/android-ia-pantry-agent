@@ -1,16 +1,13 @@
 package com.lexuga.geminitutorial.ui.screen
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.lexuga.geminitutorial.data.ai.GeminiAgentService
-import com.lexuga.geminitutorial.data.local.PantryDatabase
-import com.lexuga.geminitutorial.data.local.RoomShoppingRepository
 import com.lexuga.geminitutorial.domain.model.AgentUIState
 import com.lexuga.geminitutorial.domain.repository.ShoppingRepository
 import com.lexuga.geminitutorial.domain.service.AgentOutcome
 import com.lexuga.geminitutorial.domain.service.AgentService
+import dagger.hilt.android.lifecycle.HiltViewModel
+import jakarta.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,7 +17,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class AgentViewModel(
+@HiltViewModel
+class AgentViewModel @Inject constructor(
     private val repository: ShoppingRepository,
     private val agentService: AgentService,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
@@ -203,17 +201,5 @@ class AgentViewModel(
                 errorMessage = null
             )
         }
-    }
-
-    companion object {
-        fun provideFactory(application: Application): ViewModelProvider.Factory =
-            object : ViewModelProvider.Factory {
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    val dao = PantryDatabase.getInstance(application).shoppingDao()
-                    val repo = RoomShoppingRepository(dao)
-                    val service = GeminiAgentService(repo)
-                    return AgentViewModel(repo, service) as T
-                }
-            }
     }
 }

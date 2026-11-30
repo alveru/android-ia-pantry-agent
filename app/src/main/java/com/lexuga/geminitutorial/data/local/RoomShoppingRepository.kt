@@ -3,8 +3,9 @@ package com.lexuga.geminitutorial.data.local
 import com.lexuga.geminitutorial.domain.repository.ShoppingRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
 
-class RoomShoppingRepository(
+class RoomShoppingRepository @Inject constructor(
     private val dao: ShoppingDao
 ) : ShoppingRepository {
     override fun observeItems(): Flow<List<String>> =
