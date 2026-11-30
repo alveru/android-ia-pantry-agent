@@ -85,7 +85,7 @@ class GeminiAgentService(
         }
 
         if (readResponses.isNotEmpty()) {
-            val followUp = chat.sendMessage(Content(role = "function", parts = readResponses))
+            val followUp = chat.sendMessage(Content(role = "user", parts = readResponses))
             return AgentOutcome.TextReply(followUp.text ?: "Done.")
         }
 

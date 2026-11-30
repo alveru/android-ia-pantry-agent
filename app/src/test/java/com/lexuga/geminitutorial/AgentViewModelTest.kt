@@ -9,24 +9,47 @@ import com.lexuga.geminitutorial.ui.screen.AgentViewModel
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertTrue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+
 import org.junit.Test
 
 class AgentViewModelTest {
 
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
     private class FakeShoppingRepository(
         initialItems: List<String> = emptyList()
     ) : ShoppingRepository {
-        private val items = initialItems.toMutableList()
-        override fun getItems() = items.toMutableList()
-        override fun addItem(item: String) { items.add(item) }
-        override fun clearAll() { items.clear() }
+        val itemsFlow = MutableStateFlow(initialItems)
+        override fun observeItems(): Flow<List<String>> = itemsFlow
+        override suspend fun getItems(): List<String> = itemsFlow.value
+        override suspend fun addItem(item: String) {
+            itemsFlow.value += item
+        }
+        override suspend fun clearAll() { itemsFlow.value = emptyList() }
     }
 
     private class FakeAgentService : AgentService {
         override suspend fun processPrompt(prompt: String): AgentOutcome =
-            AgentOutcome.TextReply("Fake reply")
+            AgentOutcome.TextReply("Fake")
 
         override suspend fun generateStructuredRecipe(ingredients: List<String>): RecipeSuggestion =
             RecipeSuggestion("Test Dish", 10, listOf("Step 1"))
@@ -38,7 +61,7 @@ class AgentViewModelTest {
     @Test
     fun confirmClearList_emptiesRepositoryAndResetsConfirmationFlag() {
         val fakeRepo = FakeShoppingRepository(listOf("Chicken", "Potatoes", "Avocado"))
-        val viewModel = AgentViewModel(fakeRepo, FakeAgentService())
+        val viewModel = AgentViewModel(fakeRepo, FakeAgentService(), testDispatcher)
 
         viewModel.confirmClearList()
 

@@ -5,11 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.lexuga.geminitutorial.data.ai.GeminiAgentService
-import com.lexuga.geminitutorial.data.local.LocalShoppingRepository
+import com.lexuga.geminitutorial.data.local.PantryDatabase
+import com.lexuga.geminitutorial.data.local.RoomShoppingRepository
 import com.lexuga.geminitutorial.domain.model.AgentUIState
 import com.lexuga.geminitutorial.domain.repository.ShoppingRepository
 import com.lexuga.geminitutorial.domain.service.AgentOutcome
 import com.lexuga.geminitutorial.domain.service.AgentService
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,22 +22,31 @@ import kotlinx.coroutines.launch
 
 class AgentViewModel(
     private val repository: ShoppingRepository,
-    private val agentService: AgentService
+    private val agentService: AgentService,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(
-        AgentUIState(shoppingList = repository.getItems())
-    )
+    private val _uiState = MutableStateFlow(AgentUIState())
 
     val uiState: StateFlow<AgentUIState> = _uiState
 
     private var activeJob: Job? = null
 
+    init {
+        viewModelScope.launch {
+            repository.observeItems().collect { latestItems ->
+                _uiState.update {
+                    it.copy(shoppingList = latestItems)
+                }
+            }
+        }
+    }
+
     fun sendAgentPrompt(prompt: String) {
         if (prompt.isBlank()) return
         activeJob?.cancel()
 
-        activeJob = viewModelScope.launch(context = Dispatchers.IO) {
+        activeJob = viewModelScope.launch(context = ioDispatcher) {
             _uiState.update {
                 it.copy(
                     isLoading = true,
@@ -91,14 +102,14 @@ class AgentViewModel(
     }
 
     fun generateRecipeCard() {
-        val currentItems = repository.getItems()
+        val currentItems = _uiState.value.shoppingList
         if (currentItems.isEmpty()) {
             _uiState.update { it.copy(errorMessage = "Add some ingredients to your list first!.") }
             return
         }
 
         activeJob?.cancel()
-        activeJob = viewModelScope.launch(context = Dispatchers.IO) {
+        activeJob = viewModelScope.launch(context = ioDispatcher) {
             _uiState.update {
                 it.copy(
                     isLoading = true,
@@ -130,9 +141,12 @@ class AgentViewModel(
     fun streamAdvice(question: String) {
 
         if (question.isBlank()) return
+
+        val currentItems = _uiState.value.shoppingList
+
         activeJob?.cancel()
 
-        activeJob = viewModelScope.launch(context = Dispatchers.IO) {
+        activeJob = viewModelScope.launch(context = ioDispatcher) {
             _uiState.update {
                 it.copy(
                     isLoading = true,
@@ -141,7 +155,7 @@ class AgentViewModel(
                 )
             }
 
-            agentService.streamCookingAdvice(question, ingredients = repository.getItems())
+            agentService.streamCookingAdvice(question, ingredients = currentItems)
                 .catch { error ->
                     _uiState.update {
                         it.copy(
@@ -161,14 +175,16 @@ class AgentViewModel(
     }
 
     fun confirmClearList() {
-        repository.clearAll()
-        _uiState.update {
-            it.copy(
-                shoppingList = emptyList(),
-                pendingClearConfirmation = false,
-                suggestedRecipe = null,
-                responseText = "Shopping list cleared."
-            )
+        viewModelScope.launch(context = ioDispatcher) {
+            repository.clearAll()
+            _uiState.update {
+                it.copy(
+                    shoppingList = emptyList(),
+                    pendingClearConfirmation = false,
+                    suggestedRecipe = null,
+                    responseText = "Shopping list cleared."
+                )
+            }
         }
     }
 
@@ -193,7 +209,8 @@ class AgentViewModel(
         fun provideFactory(application: Application): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    val repo = LocalShoppingRepository(application)
+                    val dao = PantryDatabase.getInstance(application).shoppingDao()
+                    val repo = RoomShoppingRepository(dao)
                     val service = GeminiAgentService(repo)
                     return AgentViewModel(repo, service) as T
                 }
