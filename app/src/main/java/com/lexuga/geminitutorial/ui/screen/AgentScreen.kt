@@ -1,6 +1,8 @@
 package com.lexuga.geminitutorial.ui.screen
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,12 +36,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import com.lexuga.geminitutorial.domain.model.AgentUIState
 import com.lexuga.geminitutorial.domain.model.ScannedImageReview
 import com.lexuga.geminitutorial.ui.components.RecipeCard
 import com.lexuga.geminitutorial.ui.components.SafetyConfirmationCard
 import com.lexuga.geminitutorial.ui.components.ScannedItemsDialog
 import com.lexuga.geminitutorial.ui.theme.GeminiTutorialTheme
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -67,11 +71,25 @@ fun AgentScreen(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         uri?.let {
-            val bytes = context.contentResolver.openInputStream(it)?.use { stream ->
+            context.contentResolver.openInputStream(it)?.use { stream ->
                 stream.readBytes()
-            }
-            if (bytes != null) {
+            }?.let { bytes ->
                 onImageSelected.invoke(bytes)
+            }
+        }
+    }
+
+    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success) {
+            tempCameraUri?.let { uri ->
+                context.contentResolver.openInputStream(uri)?.use {
+                    it.readBytes()
+                }?.let { imageBytes ->
+                    onImageSelected(imageBytes)
+                }
             }
         }
     }
@@ -97,17 +115,41 @@ fun AgentScreen(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            OutlinedButton(
-                enabled = !state.isLoading,
-                onClick = {
-                    photoPickerLauncher.launch(
-                        androidx.activity.result.PickVisualMediaRequest(
-                            ActivityResultContracts.PickVisualMedia.ImageOnly
-                        )
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("\uD83D\uDCF7 Scan Fridge or Receipt Photo")
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    enabled = !state.isLoading,
+                    onClick = {
+                        val imagesDir = File(context.cacheDir, "images")
+                            .apply { mkdir() }
+                        val photoFile = File.createTempFile("scan_", ".jpg", imagesDir)
+                        val uri = FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            photoFile
+                        )
+                        tempCameraUri = uri
+                        cameraLauncher.launch(uri)
+                    }) {
+                    Text("📸 camera")
+                }
+
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    enabled = !state.isLoading,
+                    onClick = {
+                        photoPickerLauncher.launch(
+                            androidx.activity.result.PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
+                        )
+                    }
+                ) {
+                    Text("🖼️ Gallery")
+                }
             }
 
             // Quick-tap demo chips
