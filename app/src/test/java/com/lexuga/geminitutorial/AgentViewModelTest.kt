@@ -56,6 +56,11 @@ class AgentViewModelTest {
 
         override fun streamCookingAdvice(question: String, ingredients: List<String>): Flow<String> =
             emptyFlow()
+
+        override suspend fun processImageBytes(
+            imageBytes: ByteArray,
+            mimeType: String
+        ) = AgentOutcome.TextReply("Fake image")
     }
 
     @Test

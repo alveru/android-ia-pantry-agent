@@ -2,7 +2,10 @@ package com.lexuga.geminitutorial.ui.screen
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.util.copy
+import com.lexuga.geminitutorial.data.ai.AgentTools
 import com.lexuga.geminitutorial.domain.model.AgentUIState
+import com.lexuga.geminitutorial.domain.model.ScannedImageReview
 import com.lexuga.geminitutorial.domain.repository.ShoppingRepository
 import com.lexuga.geminitutorial.domain.service.AgentOutcome
 import com.lexuga.geminitutorial.domain.service.AgentService
@@ -83,6 +86,13 @@ class AgentViewModel @Inject constructor(
                             it.copy(
                                 isLoading = false,
                                 responseText = outcome.message
+                            )
+                        }
+                    }
+                    is AgentOutcome.ItemsDetectedFromImage -> {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false
                             )
                         }
                     }
@@ -183,6 +193,73 @@ class AgentViewModel @Inject constructor(
                     responseText = "Shopping list cleared."
                 )
             }
+        }
+    }
+
+    fun scanImageBytes(imageBytes: ByteArray) {
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch(context = ioDispatcher) {
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    errorMessage = "",
+                    responseText = "Analyzing image with ia vision..."
+                )
+            }
+
+            runCatching {
+                agentService.processImageBytes(imageBytes)
+            }.onSuccess { outcome ->
+                val msg = when(outcome) {
+                    is AgentOutcome.ItemsDetectedFromImage -> {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                scannedImageReview = ScannedImageReview(
+                                    imageBytes = imageBytes,
+                                    detectedItems = outcome.items
+                                )
+                            )
+                        }
+                    }
+                    is AgentOutcome.ItemsAdded -> "Done. ${outcome.count} ingredients were added."
+                    is AgentOutcome.TextReply -> {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                responseText = outcome.message
+                            )
+                        }
+                    }
+                    else -> _uiState.update { it.copy(isLoading = false) }
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "Error while reading image ${error.localizedMessage}",
+                        responseText = ""
+                    )
+                }
+            }
+        }
+    }
+
+    fun confirmScannedItems(selectedItems: List<String>) {
+        viewModelScope.launch(ioDispatcher) {
+            selectedItems.forEach { repository.addItem(it) }
+            _uiState.update {
+                it.copy(
+                    scannedImageReview = null,
+                    responseText = "${selectedItems.size} selected item (s) were added to your list."
+                )
+            }
+        }
+    }
+
+    fun cancelScannedImage() {
+        _uiState.update {
+            it.copy(scannedImageReview = null, responseText = "Image scanning canceled.")
         }
     }
 

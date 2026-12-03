@@ -7,6 +7,7 @@ import com.google.firebase.ai.type.FunctionResponsePart
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.Part
 import com.google.firebase.ai.type.RequestOptions
+import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.lexuga.geminitutorial.domain.model.RecipeSuggestion
 import com.lexuga.geminitutorial.domain.repository.ShoppingRepository
@@ -113,5 +114,43 @@ class GeminiAgentService @Inject constructor(
         """.trimIndent()
 
         return agentModel.generateContentStream(contextPrompt).mapNotNull { it.text }
+    }
+
+    override suspend fun processImageBytes(
+        imageBytes: ByteArray,
+        mimeType: String
+    ): AgentOutcome {
+
+        val imagePrompt = content {
+            inlineData(bytes = imageBytes, mimeType = mimeType)
+            text(
+                "Identify all food ingredients or grocery items visible in this image or receipt." +
+                        "Call the '${AgentTools.ADD_ITEM}' tool once for each distinct item you find."
+            )
+        }
+
+        val response = agentModel.generateContent(imagePrompt)
+
+        if (response.functionCalls.isEmpty()) {
+            return AgentOutcome.TextReply(
+                response.text ?: "Couldn't find any ingredient in the image."
+            )
+        }
+
+        var detected = response.functionCalls.filter {
+            it.name == AgentTools.ADD_ITEM
+        }.mapNotNull {
+            it.args["item"]?.jsonPrimitive?.content?.trim()
+        }.filter {
+            it.isNotEmpty()
+        }.distinctBy {
+            it.lowercase()
+        }
+
+        return if(detected.isNotEmpty()) {
+            AgentOutcome.ItemsDetectedFromImage(items = detected)
+        } else {
+            AgentOutcome.TextReply(message = "No new items were found to add to your list.")
+        }
     }
 }

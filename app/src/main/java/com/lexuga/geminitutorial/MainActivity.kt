@@ -30,7 +30,10 @@ class MainActivity : ComponentActivity() {
                     onGenerateRecipe = viewModel::generateRecipeCard,
                     onStreamAdvice = viewModel::streamAdvice,
                     onConfirmClear = viewModel::confirmClearList,
-                    onCancelClear = viewModel::cancelClearList
+                    onCancelClear = viewModel::cancelClearList,
+                    onImageSelected = viewModel::scanImageBytes,
+                    onConfirmScannedItems = viewModel::confirmScannedItems,
+                    onCancelScannedReview = viewModel::cancelScannedImage
                 )
 
             }

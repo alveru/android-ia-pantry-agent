@@ -1,5 +1,7 @@
 package com.lexuga.geminitutorial.ui.screen
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,12 +30,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lexuga.geminitutorial.domain.model.AgentUIState
+import com.lexuga.geminitutorial.domain.model.ScannedImageReview
 import com.lexuga.geminitutorial.ui.components.RecipeCard
 import com.lexuga.geminitutorial.ui.components.SafetyConfirmationCard
+import com.lexuga.geminitutorial.ui.components.ScannedItemsDialog
 import com.lexuga.geminitutorial.ui.theme.GeminiTutorialTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -45,6 +50,9 @@ fun AgentScreen(
     onStreamAdvice: (String) -> Unit,
     onConfirmClear: () -> Unit,
     onCancelClear: () -> Unit,
+    onImageSelected: (ByteArray) -> Unit,
+    onConfirmScannedItems: (List<String>) -> Unit,
+    onCancelScannedReview: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var promptInput by remember { mutableStateOf("") }
@@ -54,11 +62,27 @@ fun AgentScreen(
         "Clear my entire list"
     )
 
+    val context = LocalContext.current
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        uri?.let {
+            val bytes = context.contentResolver.openInputStream(it)?.use { stream ->
+                stream.readBytes()
+            }
+            if (bytes != null) {
+                onImageSelected.invoke(bytes)
+            }
+        }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Smart Pantry AI Agent") }
+                title = {
+                    Text("Smart Pantry AI Agent")
+                }
             )
         }
     ) { innerPadding ->
@@ -71,6 +95,19 @@ fun AgentScreen(
         ) {
             if (state.isLoading) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            OutlinedButton(
+                enabled = !state.isLoading,
+                onClick = {
+                    photoPickerLauncher.launch(
+                        androidx.activity.result.PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
+                }
+            ) {
+                Text("\uD83D\uDCF7 Scan Fridge or Receipt Photo")
             }
 
             // Quick-tap demo chips
@@ -198,6 +235,14 @@ fun AgentScreen(
                 RecipeCard(recipe = recipe)
             }
         }
+
+        state.scannedImageReview?.let {
+            ScannedItemsDialog(
+                review = state.scannedImageReview,
+                onConfirm = onConfirmScannedItems,
+                onDismiss = onCancelScannedReview
+            )
+        }
     }
 }
 
@@ -214,7 +259,10 @@ private fun AgentScreenPreview() {
             onGenerateRecipe = {},
             onStreamAdvice = {},
             onConfirmClear = {},
-            onCancelClear = {}
+            onCancelClear = {},
+            onImageSelected = {},
+            onConfirmScannedItems = {},
+            onCancelScannedReview = {}
         )
     }
 }
