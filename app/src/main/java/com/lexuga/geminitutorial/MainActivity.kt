@@ -33,7 +33,8 @@ class MainActivity : ComponentActivity() {
                     onCancelClear = viewModel::cancelClearList,
                     onImageSelected = viewModel::scanImageBytes,
                     onConfirmScannedItems = viewModel::confirmScannedItems,
-                    onCancelScannedReview = viewModel::cancelScannedImage
+                    onCancelScannedReview = viewModel::cancelScannedImage,
+                    onSelectProvider = viewModel::selectProvider
                 )
 
             }

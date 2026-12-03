@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.util.copy
 import com.lexuga.geminitutorial.data.ai.AgentTools
+import com.lexuga.geminitutorial.data.ai.MultiProviderAgentService
 import com.lexuga.geminitutorial.domain.model.AgentUIState
+import com.lexuga.geminitutorial.domain.model.AiProvider
 import com.lexuga.geminitutorial.domain.model.ScannedImageReview
 import com.lexuga.geminitutorial.domain.repository.ShoppingRepository
 import com.lexuga.geminitutorial.domain.service.AgentOutcome
@@ -269,6 +271,13 @@ class AgentViewModel @Inject constructor(
                 pendingClearConfirmation = false,
                 responseText = "Cancelled. Your items are safe."
             )
+        }
+    }
+
+    fun selectProvider(provider: AiProvider) {
+        (agentService as? MultiProviderAgentService)?.activeProvider = provider
+        _uiState.update {
+            it.copy(selectedProvider = provider, responseText = "Active IA Agent: ${provider.displayName}")
         }
     }
 

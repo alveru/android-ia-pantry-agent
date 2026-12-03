@@ -23,6 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -37,7 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lexuga.geminitutorial.domain.model.AgentUIState
+import com.lexuga.geminitutorial.domain.model.AiProvider
 import com.lexuga.geminitutorial.domain.model.ScannedImageReview
 import com.lexuga.geminitutorial.ui.components.RecipeCard
 import com.lexuga.geminitutorial.ui.components.SafetyConfirmationCard
@@ -57,6 +62,7 @@ fun AgentScreen(
     onImageSelected: (ByteArray) -> Unit,
     onConfirmScannedItems: (List<String>) -> Unit,
     onCancelScannedReview: () -> Unit,
+    onSelectProvider: (provider: AiProvider) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var promptInput by remember { mutableStateOf("") }
@@ -113,6 +119,18 @@ fun AgentScreen(
         ) {
             if (state.isLoading) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            SingleChoiceSegmentedButtonRow() {
+                AiProvider.entries.forEachIndexed { index, provider ->
+                    SegmentedButton(
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = AiProvider.entries.size),
+                        onClick = { onSelectProvider.invoke(provider) },
+                        selected = provider == state.selectedProvider
+                    ) {
+                        Text(text = provider.displayName)
+                    }
+                }
             }
 
             Row(
@@ -304,7 +322,8 @@ private fun AgentScreenPreview() {
             onCancelClear = {},
             onImageSelected = {},
             onConfirmScannedItems = {},
-            onCancelScannedReview = {}
+            onCancelScannedReview = {},
+            onSelectProvider = {}
         )
     }
 }

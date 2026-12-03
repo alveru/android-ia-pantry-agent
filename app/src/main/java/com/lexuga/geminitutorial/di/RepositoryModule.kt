@@ -1,6 +1,7 @@
 package com.lexuga.geminitutorial.di
 
 import com.lexuga.geminitutorial.data.ai.GeminiAgentService
+import com.lexuga.geminitutorial.data.ai.MultiProviderAgentService
 import com.lexuga.geminitutorial.data.local.RoomShoppingRepository
 import com.lexuga.geminitutorial.domain.repository.ShoppingRepository
 import com.lexuga.geminitutorial.domain.service.AgentService
@@ -23,7 +24,7 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAgentService(
-        impl: GeminiAgentService
+        impl: MultiProviderAgentService
     ) : AgentService
 
 }

@@ -30,5 +30,6 @@ data class AgentUIState(
     val isLoading: Boolean = false,
     val pendingClearConfirmation: Boolean = false,
     val scannedImageReview: ScannedImageReview? = null,
+    val selectedProvider: AiProvider = AiProvider.GEMINI,
     val errorMessage: String? = null
 )
